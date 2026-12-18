@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>乱数 Ransū — PRNG vs TRNG, served with ramen</title>
+<meta name="description" content="An interactive explorable about the difference between pseudo-random and true random numbers. Sakura, ramen, sushi, and a few secrets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fff8f4; --paper2:#ffeef2; --sakura:#f7bfd0; --sakura-d:#e0759a; --sakura-dd:#b8446c;
+  --ink:#2b2230; --ink2:#5d4e63; --torii:#d8322c; --matcha:#7a9a5b; --gold:#c9a24a; --washi:rgba(255,255,255,.82);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink); font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;
+  line-height:1.65; background-color:var(--paper);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24'%3E%3Cg fill='none' stroke='%23e0759a' stroke-opacity='.17' stroke-width='1.2'%3E%3Ccircle cx='24' cy='24' r='22'/%3E%3Ccircle cx='24' cy='24' r='16'/%3E%3Ccircle cx='24' cy='24' r='10'/%3E%3Ccircle cx='0' cy='12' r='22'/%3E%3Ccircle cx='0' cy='12' r='16'/%3E%3Ccircle cx='0' cy='12' r='10'/%3E%3Ccircle cx='48' cy='12' r='22'/%3E%3Ccircle cx='48' cy='12' r='16'/%3E%3Ccircle cx='48' cy='12' r='10'/%3E%3C/g%3E%3C/svg%3E");
+}
+body.matcha{--sakura:#cfe3b4; --sakura-d:#6f9b4a; --sakura-dd:#436b2b; --paper:#f5faee; --paper2:#e8f3d8}
+h1,h2,h3,.serif{font-family:"Shippori Mincho","Yu Mincho","Hiragino Mincho ProN",serif}
+#petals{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50}
+nav{
+  position:sticky; top:0; z-index:40; display:flex; justify-content:center; gap:.2rem; flex-wrap:wrap;
+  padding:.45rem .6rem; background:rgba(255,248,244,.88); backdrop-filter:blur(6px); border-bottom:2px solid var(--sakura);
+}
+nav a{ text-decoration:none; color:var(--ink2); font-weight:700; font-size:.82rem; padding:.2rem .6rem; border-radius:99px }
+nav a b{font-family:"Shippori Mincho",serif; color:var(--torii); margin-right:.25rem}
+nav a:hover{background:var(--sakura); color:var(--ink)}
+header.hero{ text-align:center; padding:3.2rem 1rem 2rem; position:relative; overflow:hidden }
+.hero .tategaki{
+  writing-mode:vertical-rl; font-family:"Shippori Mincho",serif; font-weight:800; font-size:clamp(3.4rem,11vw,6.5rem);
+  color:var(--ink); display:inline-block; letter-spacing:.12em; margin:0 1.2rem; cursor:pointer; user-select:none;
+  text-shadow:4px 4px 0 var(--sakura);
+}
+.hero .hanko{ display:inline-block; background:var(--torii); color:#fff; font-family:"Shippori Mincho",serif; font-weight:800;
+  width:3.2rem; height:3.2rem; line-height:3.2rem; border-radius:6px; transform:rotate(-6deg); box-shadow:2px 2px 0 rgba(0,0,0,.15); vertical-align:top }
+.hero h1{ font-size:clamp(1.6rem,5vw,2.8rem); margin:.8rem 0 .2rem; line-height:1.25 }
+.hero h1 em{ font-style:normal; color:var(--sakura-dd); background:linear-gradient(transparent 62%,var(--sakura) 62%) }
+.hero p.sub{ max-width:36rem; margin:.5rem auto; color:var(--ink2); font-size:1.08rem }
+.torii{ width:130px; margin:1rem auto 0; display:block }
+.cta{ display:inline-block; margin-top:1.1rem; background:var(--torii); color:#fff; text-decoration:none; font-weight:700; padding:.7rem 1.5rem;
+  border-radius:99px; box-shadow:0 4px 0 #9d1f1a; transition:transform .1s }
+.cta:hover{transform:translateY(2px); box-shadow:0 2px 0 #9d1f1a}
+main{ max-width:880px; margin:0 auto; padding:0 1rem 3rem }
+section.card{
+  position:relative; background:var(--washi); border:2px solid var(--ink); border-radius:18px; margin:2.2rem 0; padding:2.2rem 1.4rem 1.6rem;
+  box-shadow:6px 6px 0 var(--sakura); scroll-margin-top:3.5rem;
+}
+section.card>.num{
+  position:absolute; top:-1.1rem; left:1.1rem; background:var(--torii); color:#fff; font-family:"Shippori Mincho",serif; font-weight:800;
+  font-size:1.5rem; width:2.6rem; height:2.6rem; line-height:2.6rem; text-align:center; border-radius:5px; transform:rotate(-5deg);
+  box-shadow:2px 2px 0 rgba(0,0,0,.18);
+}
+section.card h2{ margin:.2rem 0 .1rem; font-size:1.55rem }
+section.card h2 small{ font-family:"Zen Maru Gothic",sans-serif; font-weight:500; color:var(--sakura-dd); font-size:.9rem; margin-left:.5rem; letter-spacing:.05em }
+.lead{ color:var(--ink2); margin:.2rem 0 1rem }
+.callout{ background:var(--paper2); border-left:5px solid var(--sakura-d); padding:.7rem 1rem; border-radius:0 12px 12px 0; margin:1rem 0; font-size:.97rem }
+.callout b.k{ color:var(--sakura-dd) }
+button,.btn{
+  font:inherit; font-weight:700; cursor:pointer; border:2px solid var(--ink); background:#fff; color:var(--ink); padding:.45rem 1rem; border-radius:99px;
+  box-shadow:0 3px 0 var(--ink); transition:transform .08s, box-shadow .08s, background .15s;
+}
+button:hover{background:var(--sakura)}
+button:active{transform:translateY(3px); box-shadow:0 0 0 var(--ink)}
+button.primary{background:var(--sakura-d); color:#fff}
+button.primary:hover{background:var(--sakura-dd)}
+button.alt{background:var(--matcha); color:#fff}
+button:disabled{opacity:.45; cursor:not-allowed}
+input[type=range]{ accent-color:var(--sakura-d); width:100%; max-width:340px }
+input[type=number]{ font:inherit; width:5.2rem; padding:.3rem .5rem; border:2px solid var(--ink); border-radius:10px; background:#fff }
+label{font-weight:700}
+.row{ display:flex; flex-wrap:wrap; gap:.8rem 1.2rem; align-items:center; margin:.7rem 0 }
+.grid2{ display:grid; grid-template-columns:1fr 1fr; gap:1rem }
+@media(max-width:660px){ .grid2{grid-template-columns:1fr} }
+.panel{ background:#fff; border:2px dashed var(--sakura-d); border-radius:14px; padding:.8rem .9rem }
+.panel h3{ margin:0 0 .4rem; font-size:1.1rem }
+.mono{ font-family:ui-monospace,Consolas,monospace; font-size:.9rem }
+.tiles{ display:flex; flex-wrap:wrap; gap:.35rem }
+.tile{ width:46px; text-align:center; background:var(--paper); border:2px solid var(--ink); border-radius:10px; padding:.1rem 0; position:relative }
+.tile .e{ font-size:1.5rem; line-height:1.3; display:block }
+.tile .n{ font-size:.68rem; color:var(--ink2); display:block; font-family:ui-monospace,Consolas,monospace }
+.tile.same{ border-color:var(--gold); background:#fff6d8; box-shadow:0 0 0 3px rgba(201,162,74,.35) }
+.tile.pop{ animation:pop .35s both }
+@keyframes pop{ from{transform:translateY(-14px) scale(.6); opacity:0} to{transform:none; opacity:1} }
+.verdict{ font-weight:700; min-height:1.6em; margin:.5rem 0 0 }
+.good{color:#3f7a22} .bad{color:var(--torii)}
+.fortune{ text-align:center; padding:.8rem }
+.slip{
+  display:inline-block; writing-mode:vertical-rl; background:#fff; border:2px solid var(--ink); padding:1rem .7rem; font-family:"Shippori Mincho",serif; font-weight:800;
+  font-size:2.2rem; border-radius:6px; min-height:150px; box-shadow:4px 4px 0 var(--sakura-d); letter-spacing:.2em;
+}
+.slip.shake{ animation:shake .5s }
+@keyframes shake{ 20%{transform:rotate(-12deg)} 40%{transform:rotate(10deg)} 60%{transform:rotate(-8deg)} 80%{transform:rotate(5deg)} }
+.bars{ display:grid; gap:.25rem; margin-top:.6rem; text-align:left }
+.bar{ display:flex; align-items:center; gap:.5rem; font-size:.85rem }
+.bar span.l{ width:5rem; font-family:"Shippori Mincho",serif; font-weight:700 }
+.bar i{ display:block; height:14px; background:var(--sakura-d); border-radius:7px; transition:width .3s; min-width:2px }
+canvas{ max-width:100%; background:#fff; border:2px solid var(--ink); border-radius:12px }
+#zen{ background:linear-gradient(#f6efe2,#efe6d3); border:2px solid var(--ink); border-radius:14px; height:190px; position:relative; overflow:hidden; cursor:crosshair; touch-action:none }
+#zen::before{ content:""; position:absolute; inset:0; background:repeating-radial-gradient(circle at 20% 60%, transparent 0 14px, rgba(120,100,70,.12) 15px 16px), repeating-radial-gradient(circle at 78% 35%, transparent 0 14px, rgba(120,100,70,.12) 15px 16px) }
+#zen .rock{ position:absolute; font-size:2.2rem }
+#zen .hint{ position:absolute; bottom:.5rem; width:100%; text-align:center; color:#7a6a4e; font-weight:700; pointer-events:none }
+.trail{ position:absolute; width:10px; height:10px; border-radius:50%; background:var(--sakura-d); pointer-events:none; opacity:.8; animation:fade 1.1s forwards }
+@keyframes fade{ to{ opacity:0; transform:scale(2.5) } }
+.bitgrid{ display:grid; grid-template-columns:repeat(32,1fr); gap:2px; max-width:420px }
+.bitgrid i{ aspect-ratio:1; background:#f0e6e9; border-radius:2px; display:block }
+.bitgrid i.on{ background:var(--sakura-d) }
+.bitgrid i.on2{ background:var(--ink) }
+.meter{ height:14px; background:#f0e6e9; border:2px solid var(--ink); border-radius:99px; overflow:hidden; max-width:420px }
+.meter i{ display:block; height:100%; width:0; background:linear-gradient(90deg,var(--sakura),var(--sakura-d)); transition:width .1s }
+.hex{ word-break:break-all; background:var(--ink); color:#ffd9e5; padding:.5rem .7rem; border-radius:10px; font-size:.78rem; min-height:2.4em }
+.belt{ background:linear-gradient(#5b4a3d,#46382d); padding:.55rem .6rem; border-radius:10px; border-bottom:6px solid #2a2019; margin:.3rem 0 .7rem; overflow-x:auto }
+.belt .tile{ background:#fff8f0; flex:0 0 auto; width:42px }
+.belt .tiles{ flex-wrap:nowrap }
+.belt-label{ font-weight:700; margin-top:.5rem }
+.crack input{ width:6rem }
+.pill{ display:inline-block; background:var(--sakura); border-radius:99px; padding:.05rem .7rem; font-weight:700; font-size:.85rem }
+.qbtns{ display:flex; gap:.7rem; flex-wrap:wrap; margin:.6rem 0 }
+.scen{ font-size:1.12rem; font-weight:700; background:var(--paper2); padding:.9rem 1rem; border-radius:12px; border:2px solid var(--sakura-d) }
+.table{ width:100%; border-collapse:collapse; font-size:.93rem; margin-top:.5rem }
+.table th,.table td{ border:2px solid var(--ink); padding:.4rem .6rem; text-align:left; vertical-align:top }
+.table th{ background:var(--sakura); font-family:"Shippori Mincho",serif }
+footer{ text-align:center; padding:2rem 1rem 3.5rem; color:var(--ink2) }
+#neko{ font-size:2.6rem; background:none; border:none; box-shadow:none; cursor:pointer; padding:0; transition:transform .1s }
+#neko:active{ transform:scale(.88) }
+#daruma{ position:fixed; left:6px; bottom:6px; font-size:1.1rem; opacity:.12; z-index:5; cursor:help; transition:opacity .3s }
+#daruma:hover{ opacity:1 }
+#toast{
+  position:fixed; left:50%; bottom:1.4rem; transform:translate(-50%,200%); z-index:99; background:var(--ink); color:#fff; padding:.7rem 1.2rem; border-radius:14px;
+  border:2px solid var(--sakura); max-width:90vw; text-align:center; transition:transform .35s cubic-bezier(.2,1.4,.4,1); font-weight:700
+}
+#toast.show{ transform:translate(-50%,0) }
+.rainitem{ position:fixed; top:-3rem; font-size:2rem; z-index:90; pointer-events:none; animation:rainfall linear forwards }
+@keyframes rainfall{ to{ transform:translateY(112vh) rotate(360deg) } }
+.steam{ display:inline-block; animation:steam 2.4s ease-in-out infinite }
+@keyframes steam{ 50%{ transform:translateY(-5px) } }
+@media (prefers-reduced-motion:reduce){ *{animation:none !important; scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<canvas id="petals" aria-hidden="true"></canvas>
+<span id="daruma" title="">🎎</span>
+
+<nav>
+  <a href="#s1"><b>一</b>Omikuji</a><a href="#s2"><b>二</b>PRNG</a><a href="#s3"><b>三</b>TRNG</a><a href="#s4"><b>四</b>Sushi belt</a>
+  <a href="#s5"><b>五</b>The plate</a><a href="#s6"><b>六</b>Crack it</a><a href="#s7"><b>七</b>Quiz</a>
+</nav>
+
+<header class="hero">
+  <span class="hanko serif">種</span>
+  <span class="tategaki" id="logo" title="…">乱数</span>
+  <svg class="torii" viewBox="0 0 120 90" aria-hidden="true">
+    <path d="M4 14 Q60 2 116 14 L112 24 Q60 13 8 24 Z" fill="#d8322c" stroke="#2b2230" stroke-width="2.5"/>
+    <rect x="16" y="30" width="88" height="8" fill="#d8322c" stroke="#2b2230" stroke-width="2.5"/>
+    <rect x="26" y="24" width="10" height="62" fill="#d8322c" stroke="#2b2230" stroke-width="2.5"/>
+    <rect x="84" y="24" width="10" height="62" fill="#d8322c" stroke="#2b2230" stroke-width="2.5"/>
+    <rect x="53" y="22" width="14" height="10" fill="#2b2230"/>
+  </svg>
+  <h1 id="title">Where do <em>random</em> numbers<br>come from?</h1>
+  <p class="sub"><b>Ransū</b> (乱数) means “random number.” Today we'll find out why a computer can fake it with a <b>recipe</b> (<span class="serif">疑似</span> · PRNG) or catch the real thing from the <b>physical world</b> (<span class="serif">真</span> · TRNG).</p>
+  <p class="sub" style="font-size:.95rem">⏱ ~6 minutes · poke everything · there are secrets 🤫</p>
+  <a class="cta" href="#s1">Itadakimasu! いただきます →</a>
+</header>
+
+<main>
+
+<section class="card" id="s1">
+  <div class="num">一</div>
+  <h2>Draw an omikuji <small>おみくじ · fortune slip</small></h2>
+  <p class="lead">At a shrine you shake a box and a stick picks your fortune. Your computer does this thousands of times a second. Try it.</p>
+  <div class="fortune">
+    <div class="slip" id="slip">？</div>
+    <div class="row" style="justify-content:center"><button class="primary" id="shake">🎋 Shake the box</button><button id="shake10">×10</button><button id="shakeReset">reset</button></div>
+    <div class="verdict" id="omiVerdict"></div>
+    <div class="bars" id="omiBars"></div>
+  </div>
+  <div class="callout"><b class="k">The twist:</b> that fortune came from JavaScript's <code>Math.random()</code>. It <i>looks</i> random, but your computer is a deterministic machine — it can't roll dice. So what is it actually doing? Let's open the kitchen.</div>
+</section>
+
+<section class="card" id="s2">
+  <div class="num">二</div>
+  <h2>The recipe card <small>疑似乱数 · pseudo-random (PRNG)</small></h2>
+  <p class="lead">A <b>PRNG</b> is a <i>recipe</i>: start from a <b>seed</b> (種, <i>tane</i>), then repeat a fixed formula. Ours is a tiny classic called a <b>LCG</b>:</p>
+  <p class="mono" style="text-align:center; font-size:1.05rem"><b>next = (137 × current + 187) mod 256</b></p>
+  <p>Two chefs get a seed each. Each number becomes a topping for their ramen bowl (<span class="mono">number ÷ 32</span> picks 1 of 8 toppings).</p>
+  <div class="grid2">
+    <div class="panel"><h3>👩‍🍳 Chef Sakura</h3>
+      <div class="row"><label for="seedA">seed:</label><input type="range" id="seedA" min="0" max="255" value="42"><b class="mono" id="seedAv">42</b></div>
+      <div class="tiles" id="bowlA"></div></div>
+    <div class="panel"><h3>👨‍🍳 Chef Haru</h3>
+      <div class="row"><label for="seedB">seed:</label><input type="range" id="seedB" min="0" max="255" value="43"><b class="mono" id="seedBv">43</b></div>
+      <div class="tiles" id="bowlB"></div></div>
+  </div>
+  <div class="verdict" id="chefVerdict"></div>
+  <p class="mono" id="stepLine" style="margin:.4rem 0 0"></p>
+  <div class="callout"><b class="k">Try this:</b> drag both seeds to the <i>same</i> value. Identical bowls, every time. That's the superpower <i>and</i> the weakness of a PRNG: <b>same seed → same “random” numbers</b>. Great for replaying a game level or debugging a science simulation. Terrible if someone guesses your seed.</div>
+
+  <h3 class="serif" style="margin-top:1.4rem">…and the recipe runs out 🔁</h3>
+  <p>With only so many possible internal states, the sequence <b>must</b> eventually loop. This is its <b>period</b>. Slide the size of the state (in bits) and watch it go from “obvious loop” to “longer than the universe has existed.”</p>
+  <div class="row"><label for="bits">state size:</label><input type="range" id="bits" min="2" max="64" value="4"><b class="mono" id="bitsv"></b></div>
+  <div class="grid2" style="align-items:center">
+    <canvas id="ring" width="260" height="260" aria-label="Ring of states showing the cycle"></canvas>
+    <div><p class="mono" id="periodTxt" style="font-size:1rem"></p><p id="periodHuman" style="font-weight:700"></p></div>
+  </div>
+</section>
+
+<section class="card" id="s3">
+  <div class="num">三</div>
+  <h2>The zen garden <small>真乱数 · true random (TRNG)</small></h2>
+  <p class="lead">A <b>TRNG</b> doesn't use a formula. It measures something physically unpredictable: thermal noise in a chip, radioactive decay, the exact nanosecond you wiggle a mouse. The unpredictable stuff is called <b>entropy</b>.</p>
+  <p><b>Rake the sand:</b> move your pointer around the garden. Every movement's exact timing and position is mixed into a pool and spits out a bit.</p>
+  <div id="zen"><span class="rock" style="left:14%;top:22%">🪨</span><span class="rock" style="left:70%;top:55%;font-size:1.6rem">🪨</span><span class="rock" style="left:46%;top:12%;font-size:1.3rem">🌸</span><div class="hint" id="zenHint">move your pointer here ☝</div></div>
+  <div class="row"><div style="flex:1;min-width:200px"><div class="meter"><i id="zenMeter"></i></div><small id="zenStat" class="mono">0 / 256 bits</small></div>
+    <button id="zenReset">clear garden</button></div>
+  <div class="bitgrid" id="zenBits"></div>
+  <p class="mono" style="margin:.5rem 0 .2rem"><b>your hand-made key:</b></p><div class="hex" id="zenHex">—</div>
+
+  <h3 class="serif" style="margin-top:1.3rem">Now ask the computer's hardware 🔌</h3>
+  <p>Your OS gathers entropy from hardware events and gives it to the browser via <code>crypto.getRandomValues()</code>.</p>
+  <div class="row"><button class="primary" id="hwBtn">⚡ Ask the hardware for 256 bits</button><small id="hwStat" class="mono"></small></div>
+  <div class="bitgrid" id="hwBits"></div>
+  <div class="hex" id="hwHex" style="margin-top:.5rem">—</div>
+  <div class="callout"><b class="k">Honest footnote:</b> my garden only gathers a handful of real unpredictable bits (timing jitter) and stirs them with a hash-like mix, so it's a <i>demo</i>, not something to protect a bank with. Real systems do the same idea carefully: gather entropy from hardware, then <b>whiten</b> it. And a TRNG is slow, so they use it to <b>seed</b> a PRNG — a <i>CSPRNG</i>, the kind built to be unguessable.</div>
+</section>
+
+<section class="card" id="s4">
+  <div class="num">四</div>
+  <h2>The sushi conveyor belt <small>回転寿司 · kaiten-zushi</small></h2>
+  <p class="lead">Two sushi bars run on random numbers (number ÷ 32 → one of 8 dishes). Open each restaurant for a new “day.” Compare today with yesterday.</p>
+  <div class="row"><label for="beltSeed">PRNG bar seed:</label><input type="number" id="beltSeed" value="7" min="0" max="255"><button class="primary" id="openDay">🏮 Open a new day</button><button id="beltReset">close shop</button></div>
+  <div class="belt-label">🤖 PRNG bar <span class="pill">same seed</span></div>
+  <div id="beltP"></div>
+  <div class="belt-label">⚛️ TRNG bar <span class="pill">hardware entropy</span></div>
+  <div id="beltT"></div>
+  <div class="verdict" id="beltVerdict"></div>
+  <div class="callout"><b class="k">Notice:</b> the PRNG bar serves the <i>exact same</i> belt every day (gold = matches yesterday). The TRNG bar is a surprise each morning. Change the seed and the PRNG belt changes — but it will <i>still</i> repeat for that seed.</div>
+  <p style="font-size:.9rem;color:var(--ink2)">Psst — we use the <i>top</i> 3 bits of each number, not the bottom ones. In this kind of recipe the low bits are really bad (the lowest bit just flips 0,1,0,1…). Real generators are careful about this.</p>
+</section>
+
+<section class="card" id="s5">
+  <div class="num">五</div>
+  <h2>The plate test <small>お皿 · spotting a fake</small></h2>
+  <p class="lead">Here's a way to <i>see</i> bad randomness. Plot every number against the next one as a dot on a plate. True randomness sprinkles evenly. A recipe with a hidden pattern lays the dots on neat lines.</p>
+  <div class="row"><label for="mult">multiplier <span class="mono">a = 4k+1</span>:</label><input type="range" id="mult" min="0" max="511" value="1"><b class="mono" id="multv"></b></div>
+  <div class="row"><small>presets:</small><button data-k="1">a=5 (awful)</button><button data-k="8">a=33</button><button data-k="307">a=1229</button><button id="rollA">🎲 surprise me</button></div>
+  <div class="grid2">
+    <div><div class="belt-label">🤖 PRNG plate <span class="pill" id="covP"></span></div><canvas id="plateP" width="300" height="300"></canvas></div>
+    <div><div class="belt-label">⚛️ TRNG plate <span class="pill" id="covT"></span></div><canvas id="plateT" width="300" height="300"></canvas></div>
+  </div>
+  <div class="callout"><b class="k">What you're seeing:</b> each plate shows 2048 dots. “Coverage” is how many of the 32×32 tiny squares got at least one dot. Truly random scatter lands near <b>86%</b> (that's just math: 1 − e<sup>−2</sup>). The PRNG falls short whenever its dots line up — a famous flaw of LCGs that real generators (like Mersenne Twister or PCG) work hard to avoid.</div>
+</section>
+
+<section class="card crack" id="s6">
+  <div class="num">六</div>
+  <h2>Can you read the future? <small>予測 · prediction</small></h2>
+  <p class="lead">You're a hacker. A system shows you three “random” bytes. Guess the fourth!</p>
+  <div class="row"><button class="primary" id="roundP">🤖 PRNG round</button><button class="alt" id="roundT">⚛️ TRNG round</button><span class="pill" id="scoreP">PRNG: 0 / 0</span><span class="pill" id="scoreT">TRNG: 0 / 0</span></div>
+  <div id="crackArea" style="display:none">
+    <p class="scen" id="crackShown"></p>
+    <div class="row"><label for="guess">next number (0–255):</label><input type="number" id="guess" min="0" max="255"><button id="guessBtn">guess!</button><button id="hintBtn">💡 hint</button></div>
+    <div class="verdict" id="crackVerdict"></div>
+  </div>
+  <div class="callout"><b class="k">The lesson:</b> if you know the recipe (<span class="mono">137·x+187 mod 256</span>) you can predict every future number — <b>one number is enough</b>. Even if you <i>don't</i> know the recipe, a handful of outputs is often enough to work it out for a simple LCG. Against hardware entropy your best chance is blind luck: 1 in 256.</div>
+</section>
+
+<section class="card" id="s7">
+  <div class="num">七</div>
+  <h2>Which one would you pick? <small>実戦 · the final exam</small></h2>
+  <p class="lead">Six real situations. PRNG or TRNG?</p>
+  <div id="quizBox"></div>
+</section>
+
+<section class="card" id="s8">
+  <div class="num">八</div>
+  <h2>The cheat sheet <small>まとめ</small></h2>
+  <table class="table">
+    <tr><th></th><th>PRNG 疑似</th><th>TRNG 真</th></tr>
+    <tr><td><b>Source</b></td><td>A formula + a seed</td><td>Physical noise (entropy)</td></tr>
+    <tr><td><b>Repeatable?</b></td><td>Yes — same seed, same numbers</td><td>No — never the same twice</td></tr>
+    <tr><td><b>Speed</b></td><td>Blazing fast</td><td>Slower, limited supply</td></tr>
+    <tr><td><b>Predictable?</b></td><td>Yes, if the seed/state leaks</td><td>No (in principle)</td></tr>
+    <tr><td><b>Use it for</b></td><td>Games, simulations, shuffling, tests</td><td>Keys, passwords, lotteries, seeding a CSPRNG</td></tr>
+  </table>
+  <div class="callout"><b class="k">The real answer is “both.”</b> Your phone gathers a little true randomness, uses it as a seed, and lets a <i>cryptographically secure</i> PRNG stretch it into as many numbers as you need. TRNG for the spark, PRNG for the flame. 🔥</div>
+</section>
+
+</main>
+
+<footer>
+  <button id="neko" title="maneki-neko">🐱</button>
+  <div>coins collected: <b id="coins">0</b></div>
+  <p>Made with 🌸 and a lot of ramen · 乱数 Ransū · built for Hack Club Explorables<br>
+  <small>click the cat. keep clicking. who knows.</small></p>
+</footer>
+
+<div id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const hex = u8 => [...u8].map(b=>b.toString(16).padStart(2,'0')).join('');
+const TOP = ['🍥','🥚','🌱','🍖','🍤','🌶️','🧅','🍄'];
+const SUSHI = ['🍣','🍤','🍙','🍘','🍥','🍱','🍡','🥢'];
+const LCG = {a:137, c:187, m:256};
+function lcgSeq(seed,n){ let x=seed&255, out=[]; for(let i=0;i<n;i++){ x=(LCG.a*x+LCG.c)%LCG.m; out.push(x);} return out; }
+function trngBytes(n){ const u=new Uint8Array(n); crypto.getRandomValues(u); return u; }
+function tile(v,set,cls,delay){
+  const d=document.createElement('div'); d.className='tile pop '+(cls||''); d.style.animationDelay=(delay||0)+'ms';
+  d.innerHTML='<span class="e">'+set[v>>5]+'</span><span class="n">'+v+'</span>'; return d;
+}
+let toastT;
+function toast(msg,ms=3200){ const t=$('toast'); t.innerHTML=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms); }
+function rain(list,n=36,dur=[2.5,5]){
+  for(let i=0;i<n;i++){ const s=document.createElement('span'); s.className='rainitem'; s.textContent=list[i%list.length];
+    s.style.left=Math.random()*100+'vw'; s.style.animationDuration=(dur[0]+Math.random()*(dur[1]-dur[0]))+'s'; s.style.animationDelay=Math.random()*1.6+'s';
+    s.style.fontSize=(1.2+Math.random()*1.6)+'rem'; document.body.appendChild(s); setTimeout(()=>s.remove(),9000); }
+}
+
+const cv=$('petals'), cx=cv.getContext('2d');
+let W,H,petals=[], glyph=null, wind=0, windTarget=0;
+function resize(){ W=cv.width=innerWidth; H=cv.height=innerHeight; }
+addEventListener('resize',resize); resize();
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function newPetal(top){ return { x:Math.random()*W, y:top?-20:Math.random()*H, s:6+Math.random()*9, vy:.5+Math.random()*1.1, vx:(Math.random()-.5)*.6,
+  r:Math.random()*6.28, vr:(Math.random()-.5)*.04, ph:Math.random()*6.28, c:Math.random()<.5?'#f7bfd0':(Math.random()<.5?'#fbd5e0':'#eea0ba') }; }
+for(let i=0;i<(reduce?0:46);i++) petals.push(newPetal(false));
+addEventListener('pointermove',e=>{ windTarget=clamp((e.movementX||0)*.15,-3,3); });
+function petalPath(s){ cx.beginPath(); cx.moveTo(0,-s); cx.bezierCurveTo(s*.9,-s*.9,s*.9,s*.5,0,s); cx.bezierCurveTo(-s*.9,s*.5,-s*.9,-s*.9,0,-s); cx.moveTo(0,s*.62); cx.lineTo(s*.12,s); cx.lineTo(-s*.12,s); cx.closePath(); }
+function frame(){
+  cx.clearRect(0,0,W,H); wind+= (windTarget-wind)*.05; windTarget*=.96;
+  for(const p of petals){
+    p.ph+=.02; p.x+=p.vx+Math.sin(p.ph)*.5+wind; p.y+=p.vy; p.r+=p.vr;
+    if(p.y>H+20||p.x<-30||p.x>W+30){ Object.assign(p,newPetal(true)); }
+    cx.save(); cx.translate(p.x,p.y); cx.rotate(p.r);
+    if(glyph){ cx.font=(p.s*2.2)+'px serif'; cx.textAlign='center'; cx.fillText(glyph,0,0); }
+    else{ cx.fillStyle=p.c; cx.globalAlpha=.85; petalPath(p.s); cx.fill(); }
+    cx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+if(!reduce) frame();
+function burst(n=40){ for(let i=0;i<n;i++){ const p=newPetal(true); p.y=Math.random()*H*.4; p.vy=1.5+Math.random()*2; petals.push(p);} setTimeout(()=>{ petals=petals.slice(0,Math.max(46,petals.length-n)); },7000); }
+
+const FORT=['大吉','中吉','小吉','吉','末吉','大凶'], FNAME=['dai-kichi · great luck','chū-kichi · fine luck','shō-kichi · small luck','kichi · luck','sue-kichi · future luck','dai-kyō · terrible luck'];
+let tally=new Array(6).fill(0), draws=0, streakBig=0;
+function drawBars(){ const mx=Math.max(1,...tally); $('omiBars').innerHTML=FORT.map((f,i)=>'<div class="bar"><span class="l">'+f+'</span><i style="width:'+(tally[i]/mx*60)+'%"></i><b class="mono">'+tally[i]+'</b></div>').join(''); }
+function omikuji(anim){
+  const i=Math.floor(Math.random()*6); tally[i]++; draws++;
+  const s=$('slip'); s.textContent=FORT[i]; if(anim){ s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); }
+  $('omiVerdict').textContent=FNAME[i]+' · pull no. '+draws; drawBars();
+  streakBig = i===0 ? streakBig+1 : 0;
+  if(i===5 && anim) toast('大凶?! Don\'t worry — it\'s not fate, it\'s just <code>Math.random()</code> 🎲 (tie it to a branch at the shrine!)');
+  if(streakBig===3){ toast('✨ Three 大吉 in a row! Odds: 1 in 216. Or is the generator hot? (it isn\'t. it has no memory of luck.)',4500); burst(); streakBig=0; }
+}
+$('shake').onclick=()=>omikuji(true);
+$('shake10').onclick=()=>{ for(let i=0;i<10;i++) omikuji(i===9); };
+$('shakeReset').onclick=()=>{ tally.fill(0); draws=0; $('slip').textContent='？'; $('omiVerdict').textContent=''; drawBars(); };
+drawBars();
+
+function chefs(){
+  const a=+$('seedA').value, b=+$('seedB').value; $('seedAv').textContent=a; $('seedBv').textContent=b;
+  const A=lcgSeq(a,10), B=lcgSeq(b,10), same=a===b;
+  [['bowlA',A],['bowlB',B]].forEach(([id,arr])=>{ const el=$(id); el.innerHTML=''; arr.forEach((v,i)=>el.appendChild(tile(v,TOP,same?'same':'',i*25))); });
+  $('chefVerdict').innerHTML = same ? '<span class="good">🍜 Identical bowls! Same seed = same “random” numbers. Predictable!</span>' : 'Different seeds → different bowls. But each seed always makes the <i>same</i> bowl.';
+  $('stepLine').textContent='Chef Sakura, step 1: (137 × '+a+' + 187) mod 256 = '+A[0];
+  const eggs={42:'🌌 Seed 42 — the answer to life, the universe, and everything.',0:'😶 Seed 0: the most boring seed. Nothing up my sleeve!',108:'🔔 108 — the number of bells rung on New Year\'s Eve (Joya no Kane).',69:'😏 …nice.',255:'🔚 255: the last seed. After this the seeds wrap around.',123:'🔢 1-2-3. Please don\'t use that as a password either.',7:'🍀 Seed 7: the lucky one. Look at the sushi belt starting there.',88:'八八 Two eights: double the prosperity.'};
+  if(eggs[a]&&eggs[a]!==lastEgg){ lastEgg=eggs[a]; toast(eggs[a]); } else if(!eggs[a]) lastEgg='';
+}
+let lastEgg='';
+$('seedA').oninput=chefs; $('seedB').oninput=chefs; chefs();
+
+function human(sec){
+  if(sec<1) return 'less than a second';
+  const u=[['second',60],['minute',60],['hour',24],['day',365.25],['year',1e3],['thousand years',1e3],['million years',1e3],['billion years',1e3]]; let v=sec,i=0;
+  while(i<u.length-1&&v>=u[i][1]){ v/=u[i][1]; i++; }
+  if(i===u.length-1&&v>=1e3) return v.toExponential(1).replace('e+','×10^')+' billion years';
+  return (v<10?v.toFixed(1):Math.round(v).toLocaleString())+' '+u[i][0]+(Math.round(v)==1?'':'s');
+}
+function ring(){
+  const k=+$('bitsv').dataset.k||+$('bits').value; const bits=+$('bits').value, N=Math.pow(2,bits);
+  $('bitsv').textContent=bits+' bits';
+  const c=$('ring'), g=c.getContext('2d'); g.clearRect(0,0,260,260);
+  $('periodTxt').textContent='period = 2^'+bits+' = '+(bits<=52?N.toLocaleString():N.toExponential(3));
+  $('periodHuman').innerHTML = bits>=64 ? '🌌 At a billion numbers per second: ≈ '+human(N/1e9)+'. Universe\'s age: ~13.8 billion years.' : 'At a billion numbers a second, it repeats after <b>'+human(N/1e9)+'</b>.';
+  if(bits<=6){
+    const R=100,cx0=130,cy0=130, pt=i=>[cx0+R*Math.cos(i/N*6.2832-1.5708), cy0+R*Math.sin(i/N*6.2832-1.5708)];
+    let x=0; g.lineWidth=1.6;
+    for(let s=0;s<N;s++){ const nx=(5*x+1)%N, p=pt(x), q=pt(nx); g.strokeStyle='hsla('+(330+s*3)+',70%,60%,.65)'; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); x=nx; }
+    for(let i=0;i<N;i++){ const p=pt(i); g.fillStyle='#2b2230'; g.beginPath(); g.arc(p[0],p[1],3.2,0,6.3); g.fill(); if(N<=16){ g.fillStyle='#2b2230'; g.font='11px monospace'; g.fillText(i,p[0]+(p[0]>130?7:-14),p[1]+(p[1]>130?14:-6)); } }
+    g.fillStyle='#b8446c'; g.font='bold 12px sans-serif'; g.textAlign='center'; g.fillText('x → 5x+1 mod '+N+'  (all '+N+' states, then loops)',130,252); g.textAlign='start';
+  } else { g.fillStyle='#b8446c'; g.font='bold 14px sans-serif'; g.textAlign='center'; g.fillText('too many states to draw',130,125); g.fillText('(slide down to ≤ 6 bits)',130,148); g.textAlign='start'; }
+}
+$('bits').oninput=ring; ring();
+
+const zen=$('zen'), zb=$('zenBits'), hb=$('hwBits');
+function mkGrid(el,n){ el.innerHTML=''; for(let i=0;i<n;i++) el.appendChild(document.createElement('i')); }
+mkGrid(zb,256); mkGrid(hb,256);
+let pool=0x811c9dc5, zbits=[], lastT=0, ev=0;
+function zenReset(){ pool=0x811c9dc5; zbits=[]; ev=0; mkGrid(zb,256); $('zenMeter').style.width='0'; $('zenStat').textContent='0 / 256 bits'; $('zenHex').textContent='—'; $('zenHint').style.display=''; }
+$('zenReset').onclick=zenReset;
+function zenMove(e){
+  if(zbits.length>=256) return;
+  const r=zen.getBoundingClientRect(), t=performance.now();
+  if(t-lastT<12) return; lastT=t;
+  const dt=Math.floor(t*1000)|0;
+  const v=dt ^ (Math.floor(e.clientX-r.left)<<9) ^ (Math.floor(e.clientY-r.top)<<19) ^ (ev*2654435761);
+  pool=Math.imul(pool^v,16777619)>>>0; pool^=pool>>>15; pool=Math.imul(pool,0x2c1b3c6d)>>>0; pool^=pool>>>12; ev++;
+  const bit=(pool>>>7)&1; zbits.push(bit);
+  zb.children[zbits.length-1].classList.add(bit?'on':'x'); if(bit) zb.children[zbits.length-1].classList.add('on');
+  const tr=document.createElement('div'); tr.className='trail'; tr.style.left=(e.clientX-r.left-5)+'px'; tr.style.top=(e.clientY-r.top-5)+'px'; zen.appendChild(tr); setTimeout(()=>tr.remove(),1100);
+  $('zenHint').style.display='none';
+  $('zenMeter').style.width=(zbits.length/256*100)+'%'; $('zenStat').textContent=zbits.length+' / 256 bits  ·  '+zbits.reduce((a,b)=>a+b,0)+' ones';
+  if(zbits.length===256){
+    const by=new Uint8Array(32); zbits.forEach((b,i)=>{ by[i>>3]|=b<<(7-(i&7)); });
+    $('zenHex').textContent=hex(by); toast('🌸 Your wiggle just made a unique 256-bit key. No one can replay your hand.',4200);
+  }
+}
+zen.addEventListener('pointermove',zenMove);
+$('hwBtn').onclick=()=>{
+  const u=trngBytes(32); mkGrid(hb,256); let ones=0;
+  for(let i=0;i<256;i++){ const b=(u[i>>3]>>(7-(i&7)))&1; ones+=b; if(b) hb.children[i].classList.add('on2'); }
+  $('hwHex').textContent=hex(u); $('hwStat').textContent=ones+' ones / '+(256-ones)+' zeros (expect ≈128 each)';
+};
+
+let prevP=null, prevT=null, dayN=0;
+function belt(el,arr,prev,delay){
+  el.innerHTML=''; const wrap=document.createElement('div'); wrap.className='belt'; const t=document.createElement('div'); t.className='tiles'; wrap.appendChild(t); el.appendChild(wrap);
+  let match=0; arr.forEach((v,i)=>{ const m=prev&&prev[i]>>5===v>>5; if(m) match++; t.appendChild(tile(v,SUSHI,m?'same':'',i*60)); });
+  return match;
+}
+function openDay(){
+  dayN++; const seed=clamp(+$('beltSeed').value||0,0,255);
+  const P=lcgSeq(seed,12), T=[...trngBytes(12)];
+  const mp=belt($('beltP'),P,prevP), mt=belt($('beltT'),T,prevT);
+  if(dayN>1){ $('beltVerdict').innerHTML='Day '+dayN+' vs yesterday → PRNG bar: <b class="'+(mp===12?'bad':'')+'">'+mp+'/12 same dishes</b> · TRNG bar: <b class="good">'+mt+'/12 same</b> (≈1.5 by pure chance)'; }
+  else $('beltVerdict').textContent='Day 1 — open another day to compare.';
+  prevP=P; prevT=T;
+  if(seed===1192) toast('🏯 1192 (<i>iikuni</i>): “good country” — year the Kamakura shogunate began. Nice seed.');
+}
+$('openDay').onclick=openDay;
+$('beltReset').onclick=()=>{ prevP=prevT=null; dayN=0; $('beltP').innerHTML=''; $('beltT').innerHTML=''; $('beltVerdict').textContent=''; };
+
+const M5=2048;
+function plate(canvas,pts){
+  const g=canvas.getContext('2d'), S=canvas.width; g.clearRect(0,0,S,S);
+  g.fillStyle='#fffdfb'; g.fillRect(0,0,S,S);
+  g.strokeStyle='rgba(224,117,154,.25)'; g.lineWidth=1; g.beginPath(); g.arc(S/2,S/2,S/2-3,0,6.3); g.stroke();
+  const cells=new Set(); g.fillStyle='rgba(184,68,108,.85)';
+  for(const [x,y] of pts){ const px=x/M5*(S-10)+5, py=(1-y/M5)*(S-10)+5; g.beginPath(); g.arc(px,py,1.6,0,6.3); g.fill(); cells.add(((x*32/M5)|0)*32+((y*32/M5)|0)); }
+  return Math.round(cells.size/1024*100);
+}
+function plates(){
+  const k=+$('mult').value, a=4*k+1; $('multv').textContent='a = '+a;
+  let x=1, pts=[]; for(let i=0;i<M5;i++){ const nx=(a*x+1)%M5; pts.push([x,nx]); x=nx; }
+  const u=new Uint16Array(M5*2); crypto.getRandomValues(u); const tp=[]; for(let i=0;i<M5;i++) tp.push([u[2*i]%M5,u[2*i+1]%M5]);
+  $('covP').textContent='coverage '+plate($('plateP'),pts)+'%'; $('covT').textContent='coverage '+plate($('plateT'),tp)+'%';
+}
+$('mult').oninput=plates;
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ $('mult').value=b.dataset.k; plates(); });
+$('rollA').onclick=()=>{ $('mult').value=trngBytes(2)[0]%512; plates(); };
+plates();
+
+let mode=null, secret=null, scoreP=[0,0], scoreT=[0,0], hinted=false;
+function newRound(m){
+  mode=m; hinted=false; $('crackArea').style.display=''; $('crackVerdict').textContent=''; $('guess').value='';
+  if(m==='P'){ const s=trngBytes(1)[0], q=lcgSeq(s,4); secret=q; }
+  else { secret=[...trngBytes(4)]; }
+  $('crackShown').innerHTML=(m==='P'?'🤖 PRNG says: ':'⚛️ TRNG says: ')+'<span class="mono">'+secret.slice(0,3).join(' → ')+' → <b>?</b></span>';
+  $('guessBtn').disabled=false; $('guess').focus();
+}
+$('roundP').onclick=()=>newRound('P'); $('roundT').onclick=()=>newRound('T');
+$('hintBtn').onclick=()=>{ hinted=true; $('crackVerdict').innerHTML = mode==='P' ? '💡 Take the <i>last</i> number, multiply by 137, add 187, keep the remainder after dividing by 256.' : '💡 There is no formula. Pick a number and cross your fingers 🤞.'; };
+$('guessBtn').onclick=()=>{
+  if(!mode) return; const g=+$('guess').value; if($('guess').value===''||isNaN(g)) return;
+  const sc=mode==='P'?scoreP:scoreT; sc[1]++;
+  const ok=g===secret[3]; if(ok) sc[0]++;
+  $('crackVerdict').innerHTML = ok ? '<span class="good">🎯 Correct! '+(mode==='P'?'The recipe gave it away.':'Whoa — 1-in-256 luck!')+'</span>'
+     : '<span class="bad">✖ It was '+secret[3]+'.</span> '+(mode==='P'?'Check: (137 × '+secret[2]+' + 187) mod 256 = '+secret[3]+' — so close to free!':'Nothing to compute. That\'s the point.');
+  $('scoreP').textContent='PRNG: '+scoreP[0]+' / '+scoreP[1]; $('scoreT').textContent='TRNG: '+scoreT[0]+' / '+scoreT[1];
+  $('guessBtn').disabled=true;
+};
+$('guess').addEventListener('keydown',e=>{ if(e.key==='Enter') $('guessBtn').click(); });
+
+const QUIZ=[
+ {q:'🎮 Your platformer generates a cave level. Players want to share a “seed” so friends get the exact same cave.',a:'P',why:'You WANT repeatability. Same seed in, same cave out — that\'s a PRNG\'s superpower.'},
+ {q:'🔑 You\'re generating the secret key that will encrypt someone\'s messages.',a:'T',why:'If an attacker can guess the seed, they get the key. You need real entropy (from a TRNG, or a CSPRNG seeded by one).'},
+ {q:'🔬 A scientist runs a huge simulation and must be able to reproduce the exact run for a paper.',a:'P',why:'Reproducibility is required. Log the seed and anyone can redo the experiment.'},
+ {q:'🎰 An online casino picks the winning slot-machine spin.',a:'T',why:'If players could predict outputs they\'d win every time. Casinos need unpredictable randomness (hardware entropy feeding a secure generator).'},
+ {q:'🎲 A board-game app rolls dice for a casual game night with friends.',a:'P',why:'Nobody is attacking your game night. A fast PRNG is perfect, and it can even replay a turn from a saved seed.'},
+ {q:'🔐 A password manager suggests a brand-new 20-character password.',a:'T',why:'A guessable generator means guessable passwords. It needs OS-level entropy, not a plain formula.'}
+];
+let qi=0, qs=0;
+function quiz(){
+  const box=$('quizBox');
+  if(qi>=QUIZ.length){
+    const rank = qs===6?['乱数名人','Random Master','🏆']: qs>=4?['寿司職人','Sushi Sensei','🍣'] : qs>=2?['ラーメン見習い','Ramen Apprentice','🍜'] : ['初心者','Fresh seed','🌱'];
+    box.innerHTML='<div style="text-align:center"><div style="font-size:3rem">'+rank[2]+'</div><h3 class="serif" style="font-size:1.8rem;margin:.2rem">'+rank[0]+'</h3><p><b>'+rank[1]+'</b> — you scored '+qs+' / 6</p><button class="primary" id="qAgain">Play again</button></div>';
+    $('qAgain').onclick=()=>{ qi=0; qs=0; quiz(); }; if(qs===6){ burst(70); rain(['🌸','🍣','🍜'],30); } return;
+  }
+  const Q=QUIZ[qi];
+  box.innerHTML='<p class="pill">'+(qi+1)+' / 6</p><div class="scen">'+Q.q+'</div><div class="qbtns"><button data-a="P" class="primary">🤖 PRNG</button><button data-a="T" class="alt">⚛️ TRNG</button></div><div class="verdict" id="qFb"></div>';
+  box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+    const ok=b.dataset.a===Q.a; if(ok) qs++;
+    box.querySelectorAll('[data-a]').forEach(x=>x.disabled=true);
+    $('qFb').innerHTML=(ok?'<span class="good">✔ Correct!</span> ':'<span class="bad">✖ Not quite.</span> ')+Q.why+' <br><button id="qNext" style="margin-top:.6rem">'+(qi===QUIZ.length-1?'See result →':'Next →')+'</button>';
+    $('qNext').onclick=()=>{ qi++; quiz(); };
+  });
+}
+quiz();
+
+const KON=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']; let kpos=0, buf='';
+addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  kpos = (k===KON[kpos]) ? kpos+1 : (k===KON[0]?1:0);
+  if(kpos===KON.length){ kpos=0; glyph = glyph ? null : '🍣'; toast(glyph?'🍣 KONAMI! It\'s raining sushi! (do it again to undo)':'🌸 Petals restored.'); if(glyph) rain(['🍣','🍤','🍙'],30); }
+  if(e.key.length===1){ buf=(buf+k).slice(-14);
+    if(buf.endsWith('ramen')){ toast('🍜 <span class="steam">♨</span> Ramen time!'); rain(['🍜','🍥','🥚'],30); buf=''; }
+    else if(buf.endsWith('sushi')){ toast('🍣 Omakase! You trust the chef.'); rain(['🍣','🍤','🍙','🍘'],34); buf=''; }
+    else if(buf.endsWith('neko')){ toast('🐱 にゃーん! (that\'s a cat. you typed neko.)'); rain(['🐱','🐈','🐾'],26); buf=''; }
+    else if(buf.endsWith('onigiri')){ toast('🍙 Onigiri! A rice ball for every seed.'); rain(['🍙','🍙','🍘'],28); buf=''; }
+    else if(buf.endsWith('matcha')){ document.body.classList.toggle('matcha'); toast('🍵 Matcha mode '+(document.body.classList.contains('matcha')?'on':'off')+'.'); buf=''; }
+    else if(buf.endsWith('sakura')){ burst(90); toast('🌸 桜吹雪 — a blizzard of sakura!'); buf=''; }
+  }
+});
+let logoN=0, logoT; $('logo').onclick=()=>{ logoN++; clearTimeout(logoT); logoT=setTimeout(()=>logoN=0,1800);
+  if(logoN===7){ logoN=0; toast('🎰 7-7-7!! 大吉。 You found the lucky logo. (Japanese pachinko lore says 7 is lucky.)',4500); rain(['7️⃣','🌸','💰'],30); }
+  else if(logoN>=3) toast('…'+(7-logoN)+' more…',900); };
+$('title').ondblclick=()=>{ burst(80); toast('🌸 Hanami time! 花見'); };
+$('daruma').onmouseenter=()=>toast('🎎 Daruma says: “Seven falls, eight rises.” 七転び八起き — try again, even if the dice are cruel.',4500);
+let coins=0; $('neko').onclick=()=>{ coins++; $('coins').textContent=coins; $('neko').style.transform='scale(.9) rotate('+(coins%2?'-6':'6')+'deg)'; setTimeout(()=>$('neko').style.transform='',90);
+  const m={10:'🐱 10 coins! The cat waves: “まねき” — beckoning good fortune.',50:'💰 50! Fun fact: maneki-neko\'s raised paw isn\'t waving — it\'s beckoning.',100:'👑 100 coins. You win a free reroll in life. (This is not a TRNG. This is just a counter.)',300:'🛑 300?! Touch grass. Then come back and click more.'};
+  if(m[coins]){ toast(m[coins],4000); rain(['💰','🐱','🪙'],20); } };
+console.log('%c乱数 Ransū  🍜','font-size:20px;font-weight:bold;color:#e0759a');
+console.log('%cPsst: try typing ramen, sushi, neko, matcha or sakura on the page. Or the Konami code. 🌸','color:#b8446c');
+</script>
+</body>
+</html>
