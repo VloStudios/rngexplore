@@ -13,3 +13,6 @@ Based on the structure of the Hack Club Explorables tutorial (single `index.html
 
 ## Notes on AI use
 The first version of the code was written with Claude (an AI assistant). I read through it, tested it, and changed parts of it (quiz scenarios, seed easter eggs, extra secrets, wording).
+
+## License
+MIT, see [LICENSE](LICENSE).
