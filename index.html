@@ -22,7 +22,7 @@ body{
 }
 body.matcha{--sakura:#cfe3b4; --sakura-d:#6f9b4a; --sakura-dd:#436b2b; --paper:#f5faee; --paper2:#e8f3d8}
 h1,h2,h3,.serif{font-family:"Shippori Mincho","Yu Mincho","Hiragino Mincho ProN",serif}
-#petals{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50}
+#petals{background:transparent !important; border:0 !important; border-radius:0 !important; position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50}
 nav{
   position:sticky; top:0; z-index:40; display:flex; justify-content:center; gap:.2rem; flex-wrap:wrap;
   padding:.45rem .6rem; background:rgba(255,248,244,.88); backdrop-filter:blur(6px); border-bottom:2px solid var(--sakura);
@@ -361,17 +361,18 @@ $('shake10').onclick=()=>{ for(let i=0;i<10;i++) omikuji(i===9); };
 $('shakeReset').onclick=()=>{ tally.fill(0); draws=0; $('slip').textContent='？'; $('omiVerdict').textContent=''; drawBars(); };
 drawBars();
 
-function chefs(){
+function chefs(user){
   const a=+$('seedA').value, b=+$('seedB').value; $('seedAv').textContent=a; $('seedBv').textContent=b;
   const A=lcgSeq(a,10), B=lcgSeq(b,10), same=a===b;
   [['bowlA',A],['bowlB',B]].forEach(([id,arr])=>{ const el=$(id); el.innerHTML=''; arr.forEach((v,i)=>el.appendChild(tile(v,TOP,same?'same':'',i*25))); });
   $('chefVerdict').innerHTML = same ? '<span class="good">🍜 Identical bowls! Same seed = same “random” numbers. Predictable!</span>' : 'Different seeds → different bowls. But each seed always makes the <i>same</i> bowl.';
   $('stepLine').textContent='Chef Sakura, step 1: (137 × '+a+' + 187) mod 256 = '+A[0];
   const eggs={42:'🌌 Seed 42 — the answer to life, the universe, and everything.',0:'😶 Seed 0: the most boring seed. Nothing up my sleeve!',108:'🔔 108 — the number of bells rung on New Year\'s Eve (Joya no Kane).',69:'😏 …nice.',255:'🔚 255: the last seed. After this the seeds wrap around.',123:'🔢 1-2-3. Please don\'t use that as a password either.',7:'🍀 Seed 7: the lucky one. Look at the sushi belt starting there.',88:'八八 Two eights: double the prosperity.'};
+  if(!user) return;
   if(eggs[a]&&eggs[a]!==lastEgg){ lastEgg=eggs[a]; toast(eggs[a]); } else if(!eggs[a]) lastEgg='';
 }
 let lastEgg='';
-$('seedA').oninput=chefs; $('seedB').oninput=chefs; chefs();
+$('seedA').oninput=()=>chefs(true); $('seedB').oninput=()=>chefs(true); chefs(false);
 
 function human(sec){
   if(sec<1) return 'less than a second';
